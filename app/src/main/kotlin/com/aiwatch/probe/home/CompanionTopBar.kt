@@ -103,6 +103,11 @@ class CompanionTopBar @JvmOverloads constructor(
         })
     }
 
+    fun renderVoiceStatus(message: String) {
+        status.text = message
+        status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
     fun render(characterName: String, state: ConversationState) {
         name.text = characterName
         status.text = state.statusLabel(characterName)
