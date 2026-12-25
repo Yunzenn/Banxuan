@@ -28,4 +28,6 @@
     <item name="reminder_content" type="id" />
     <item name="reminder_when" type="id" />
     <item name="reminder_save" type="id" />
+    <string name="reminder_reschedule">修改提醒时间</string>
+    <string name="reminder_rescheduled">已修改提醒时间，等待系统调度</string>
 </resources>
