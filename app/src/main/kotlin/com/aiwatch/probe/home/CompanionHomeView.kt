@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.aiwatch.probe.character.AvatarProvider
 import com.aiwatch.probe.character.AvatarStageView
 import com.aiwatch.probe.character.CharacterProfile
@@ -40,6 +41,12 @@ class CompanionHomeView @JvmOverloads constructor(
     private val stage = AvatarStageView(context)
     private val transcript = ConversationListView(context)
     private val pushToTalk = PushToTalkView(context)
+    private val voiceStatus = TextView(context).apply {
+        textSize = 12f
+        setTextColor(CompanionColors.secondaryText)
+        gravity = Gravity.CENTER
+        accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var dotFrame = 0
@@ -75,6 +82,9 @@ class CompanionHomeView @JvmOverloads constructor(
             leftMargin = margin
             rightMargin = margin
         })
+
+        addView(voiceStatus, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        voiceStatus.text = "在这里陪着你"
 
         addView(pushToTalk, LayoutParams(LayoutParams.MATCH_PARENT,
             LayoutParams.WRAP_CONTENT).apply {
@@ -139,6 +149,10 @@ class CompanionHomeView @JvmOverloads constructor(
             mainHandler.removeCallbacks(dotTicker)
             transcript.render(messages)
         }
+    }
+
+    fun renderVoiceStatus(message: String) {
+        if (voiceStatus.text.toString() != message) voiceStatus.text = message
     }
 
     fun renderMessages(next: List<MessageItem>) {
