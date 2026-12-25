@@ -107,3 +107,19 @@ duplicate delivery and schedule failure. Hosted CI first reported one timeout in
 case passed in that run. The complete API28 emulator job then passed on rerun (**64/64**, no skips), and
 fresh-clone CI passed. No local emulator is available in this environment. This is emulator evidence, not
 phone/OEM/Doze or acoustic-delivery certification.
+
+## Reschedule pending reminders
+
+The reminder list offers a native date/time picker and confirmation for pending reminders.
+The same reminder ID is retained. The new due time is persisted before replacing the system
+alarm; a late broadcast checks the current due time. Posted or cancelled reminders cannot be
+rescheduled. A scheduling exception marks the record failed without a blind retry.
+
+Local validation: app JVM tests (67/67), debug and AndroidTest APK assembly, and lint passed.
+New unit coverage includes late delivery, invalid time, disabled notifications and scheduling
+failure. Android instrumentation execution is delegated to the existing CI emulator job.
+System alarm timing and real-device delivery remain unverified.
+
+CI first run: 63/64. The cancellation UI fixture assumed a fixed child offset; adding the
+reschedule button changed that offset. The fixture now identifies the cancellation action
+by its label, preserving the original busy-refresh assertion.

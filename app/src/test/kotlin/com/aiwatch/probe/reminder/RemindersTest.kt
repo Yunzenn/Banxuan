@@ -104,6 +104,34 @@ class RemindersTest {
         assertEquals(ReminderStatus.POSTED, store.records.first().status)
         assertEquals(0, port.scheduled); assertEquals(0, port.dismissed)
     }
+    @Test fun rescheduleKeepsIdentityAndLateBroadcastCannotPostEarly() {
+        val store = Store(); val port = Platform(); var time = 1000L
+        val book = Reminders(store, port) { time }; val item = book.create("喝水", 2000)
+        assertTrue(book.reschedule(item.id, 4000))
+        assertEquals(item.copy(dueAt = 4000), book.list().single())
+        time = 2000; book.deliver(item.id)
+        assertEquals(0, port.posted)
+        time = 4000; book.deliver(item.id); book.deliver(item.id)
+        assertEquals(1, port.posted)
+        assertFalse(book.reschedule(item.id, 5000))
+    }
+    @Test fun invalidRescheduleLeavesOriginalAlarmAndRecordUntouched() {
+        val store = Store(); val port = Platform(); val book = Reminders(store, port) { 1000 }
+        val item = book.create("x", 2000)
+        assertFailsWith<IllegalArgumentException> { book.reschedule(item.id, 1000) }
+        port.enabled = false
+        assertFailsWith<IllegalStateException> { book.reschedule(item.id, 3000) }
+        assertEquals(item, book.list().single()); assertEquals(1, port.scheduled)
+    }
+    @Test fun uncertainRescheduleDoesNotDeliverOrRetry() {
+        val store = Store(); val port = Platform(); val book = Reminders(store, port) { 1000 }
+        val item = book.create("x", 2000)
+        port.failSchedule = true
+        assertFails { book.reschedule(item.id, 3000) }
+        assertEquals(ReminderStatus.FAILED, book.list().single().status)
+        book.restore(); book.deliver(item.id)
+        assertEquals(2, port.scheduled); assertEquals(0, port.posted)
+    }
     @Test fun cancellationSurvivesLateBroadcast() {
         val store = Store(); val port = Platform(); val book = Reminders(store, port) { 1000 }
         val item = book.create("x", 2000)

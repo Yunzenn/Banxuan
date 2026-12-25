@@ -110,6 +110,28 @@ class ReminderActivity : Activity() {
             }, draft.get(Calendar.HOUR_OF_DAY), draft.get(Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(this)).show()
         }, draft.get(Calendar.YEAR), draft.get(Calendar.MONTH), draft.get(Calendar.DAY_OF_MONTH)).apply { show() }
     }
+    private fun reschedule(reminder: Reminder) {
+        val draft = Calendar.getInstance().apply { timeInMillis = reminder.dueAt }
+        DatePickerDialog(this, { _, year, month, day ->
+            draft.set(year, month, day)
+            TimePickerDialog(this, { _, hour, minute ->
+                draft.set(Calendar.HOUR_OF_DAY, hour)
+                draft.set(Calendar.MINUTE, minute)
+                draft.set(Calendar.SECOND, 0)
+                draft.set(Calendar.MILLISECOND, 0)
+                val due = draft.timeInMillis
+                AlertDialog.Builder(this).setTitle(R.string.reminder_reschedule)
+                    .setMessage(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(draft.time))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        work(R.string.reminder_rescheduled) {
+                            check(book.reschedule(reminder.id, due)) { "Reminder is no longer pending" }
+                        }
+                    }.show()
+            }, draft.get(Calendar.HOUR_OF_DAY), draft.get(Calendar.MINUTE),
+                android.text.format.DateFormat.is24HourFormat(this)).show()
+        }, draft.get(Calendar.YEAR), draft.get(Calendar.MONTH), draft.get(Calendar.DAY_OF_MONTH)).show()
+    }
     private fun work(success: Int?, operation: () -> Unit) {
         // Already-open confirmation dialogs can complete during refresh. Queue that consent
         // exactly once instead of dropping it; disable new mutations until all work finishes.
@@ -141,6 +163,9 @@ class ReminderActivity : Activity() {
             ui.add(records, ui.text(reminder.text))
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(reminder.dueAt))
             ui.add(records, ui.text("$date · ${getString(statusText(reminder.status))}", 13f, ui.muted), 0)
+            if (reminder.status == ReminderStatus.PENDING) {
+                ui.add(records, ui.button(getString(R.string.reminder_reschedule)) { reschedule(reminder) })
+            }
             if (reminder.status != ReminderStatus.CANCELLED) {
                 ui.add(records, ui.button(getString(R.string.reminder_cancel)) {
                     AlertDialog.Builder(this).setMessage(R.string.reminder_cancel_confirm)

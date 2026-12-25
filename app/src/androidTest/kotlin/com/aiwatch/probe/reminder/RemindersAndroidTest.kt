@@ -175,7 +175,9 @@ class RemindersAndroidTest {
                     }
                     find(activity.findViewById(android.R.id.content))?.let { title ->
                         val parent = title.parent as android.view.ViewGroup
-                        cancel = parent.getChildAt(parent.indexOfChild(title) + 2) as? android.widget.Button
+                        cancel = (parent.indexOfChild(title) + 1 until parent.childCount)
+                            .mapNotNull { parent.getChildAt(it) as? android.widget.Button }
+                            .firstOrNull { it.text.toString() == context.getString(com.aiwatch.probe.R.string.reminder_cancel) }
                     }
                 }
                 if (cancel == null) android.os.SystemClock.sleep(50)

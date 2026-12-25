@@ -44,6 +44,23 @@ class Reminders(private val storage: ReminderStorage, private val platform: Remi
         platform.remove(id)
     }
 
+    /** Replace only pending work; a late broadcast checks the new due time before posting. */
+    @Synchronized fun reschedule(id: String, dueAt: Long): Boolean {
+        val reminder = storage.read().find { it.id == id && it.status == ReminderStatus.PENDING } ?: return false
+        val current = now()
+        require(dueAt > current && dueAt - current <= 365L * 24 * 60 * 60 * 1000)
+        check(platform.notificationsEnabled()) { "Notifications disabled" }
+        val changed = reminder.copy(dueAt = dueAt)
+        update(changed)
+        try { platform.schedule(changed) }
+        catch (failure: Exception) {
+            // Scheduling may have reached Android. A failed record prevents uncertain delivery.
+            update(changed.copy(status = ReminderStatus.FAILED))
+            throw failure
+        }
+        return true
+    }
+
     /** A notification action can re-arm only a reminder whose original post was confirmed. */
     @Synchronized fun snooze(id: String): Boolean {
         val reminder = storage.read().find { it.id == id && it.status == ReminderStatus.POSTED } ?: return false
