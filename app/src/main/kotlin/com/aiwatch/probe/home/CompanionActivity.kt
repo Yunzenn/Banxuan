@@ -1,6 +1,12 @@
 package com.aiwatch.probe.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.app.Activity
+import android.app.AlertDialog
+import com.aiwatch.protocol.SessionPhase
+import kotlinx.coroutines.delay
 import android.content.Intent
 import android.os.Bundle
 import android.view.Window
@@ -47,6 +53,7 @@ class CompanionActivity : Activity() {
     /** Test double / no-endpoint demo, selected by [EXTRA_SCRIPTED_CONVERSATION]. */
     private var scripted: ConversationController? = null
     private var compactWindowMode: Boolean? = null
+    private var endpointConfigured = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -81,16 +88,81 @@ class CompanionActivity : Activity() {
         // Empty until the customer deploys a reachable HTTPS bootstrap. The session logs and stays idle
         // rather than pretending to be connected; nothing is faked.
         val endpoint = runCatching { app.productStore.server().endpoint }.getOrDefault("")
+        endpointConfigured = endpoint.isNotBlank()
         val session = XiaozhiVoiceSession(app, endpoint)
         voice = session
 
-        home.onPushToTalkStart = { session.onCaptureStarted() }
+        home.onPushToTalkStart = {
+            when {
+                !endpointConfigured -> showVoiceSetup()
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE_REQUEST)
+                session.state.value.phase != SessionPhase.READY ->
+                    home.renderVoiceStatus("语音服务暂不可用，请稍后重试")
+                else -> session.onCaptureStarted()
+            }
+        }
         home.onPushToTalkEnd = { session.onCaptureReleased() }
 
+
+        scope.launch {
+            session.state.collect { snapshot ->
+                val message = if (!endpointConfigured) "语音服务暂不可用，请在设置中配置服务" else when (snapshot.phase) {
+                    SessionPhase.READY -> when (snapshot.conversation) {
+                        com.aiwatch.protocol.ConversationState.LISTENING,
+                        com.aiwatch.protocol.ConversationState.INTERRUPTING -> "正在聆听"
+                        com.aiwatch.protocol.ConversationState.THINKING -> "思考中"
+                        com.aiwatch.protocol.ConversationState.SPEAKING -> "说话中"
+                        com.aiwatch.protocol.ConversationState.IDLE -> "语音已连接，按住说话"
+                    }
+                    SessionPhase.ERROR, SessionPhase.AUTH_REQUIRED -> "语音服务暂不可用，请检查设置"
+                    SessionPhase.RETRY_WAIT -> "连接失败，正在重试…"
+                    SessionPhase.ACTIVATING -> "语音服务需要激活"
+                    SessionPhase.STOPPED -> "语音服务暂不可用"
+                    else -> "正在连接语音服务…"
+                }
+                home.renderVoiceStatus(if (session.audioError != null)
+                    "语音暂不可用，请检查麦克风权限或重新打开应用" else message)
+            }
+        }
         scope.launch { session.uiState.collect { home.renderState(it) } }
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            home.setOnLongClickListener { showVoiceDebug(session); true }
+        }
         scope.launch { session.transcript.collect { home.renderMessages(it) } }
 
         session.connect()
+    }
+
+    private fun showVoiceSetup() {
+        home.renderVoiceStatus("语音服务暂不可用，请在设置中配置服务")
+        AlertDialog.Builder(this).setMessage("请先在设置中填写语音服务地址。")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("打开设置") { _, _ ->
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }.show()
+    }
+
+    private fun showVoiceDebug(session: XiaozhiVoiceSession) {
+        val text = android.widget.TextView(this).apply { setPadding(24, 16, 24, 16) }
+        val dialog = AlertDialog.Builder(this).setTitle("语音链路 Debug").setView(text)
+            .setPositiveButton(android.R.string.ok, null).create()
+        dialog.show()
+        scope.launch {
+            while (dialog.isShowing) {
+                val snapshot = session.state.value
+                text.text = "连接：${snapshot.phase}\n会话：${snapshot.conversation}\n上行帧：${session.txPackets.get()}\n下行帧：${session.rxPackets.get()}"
+                delay(300)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == MICROPHONE_REQUEST) {
+            home.renderVoiceStatus(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+                "麦克风已授权，请再次按住说话" else "需要麦克风权限才能说话")
+        }
     }
 
     private fun startScriptedConversation() {
@@ -150,6 +222,7 @@ class CompanionActivity : Activity() {
         get() = scripted?.messages ?: voice?.transcript?.value ?: emptyList()
 
     companion object {
+        private const val MICROPHONE_REQUEST = 82
         /**
          * Runs the scripted conversation instead of the real session. The P0-1 shell test uses it so
          * layout and state rendering can be asserted deterministically; it is also the only way to demo

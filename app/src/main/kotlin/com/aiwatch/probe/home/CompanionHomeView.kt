@@ -41,11 +41,13 @@ class CompanionHomeView @JvmOverloads constructor(
     private val transcript = ConversationListView(context)
     private val pushToTalk = PushToTalkView(context)
 
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var dotFrame = 0
     private var state = ConversationState.IDLE
     private var messages: List<MessageItem> = emptyList()
     private var characterName = ""
+    private var voiceStatus: String? = null
 
     private val dotTicker = object : Runnable {
         override fun run() {
@@ -130,6 +132,7 @@ class CompanionHomeView @JvmOverloads constructor(
         state = next
         stage.render(next)
         topBar.render(characterName, next)
+        voiceStatus?.let(topBar::renderVoiceStatus)
         pushToTalk.render(next, characterName)
         if (next == ConversationState.THINKING) {
             mainHandler.removeCallbacks(dotTicker)
@@ -139,6 +142,11 @@ class CompanionHomeView @JvmOverloads constructor(
             mainHandler.removeCallbacks(dotTicker)
             transcript.render(messages)
         }
+    }
+
+    fun renderVoiceStatus(message: String) {
+        voiceStatus = message
+        topBar.renderVoiceStatus(message)
     }
 
     fun renderMessages(next: List<MessageItem>) {
