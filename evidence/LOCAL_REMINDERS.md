@@ -119,3 +119,7 @@ Local validation: app JVM tests (67/67), debug and AndroidTest APK assembly, and
 New unit coverage includes late delivery, invalid time, disabled notifications and scheduling
 failure. Android instrumentation execution is delegated to the existing CI emulator job.
 System alarm timing and real-device delivery remain unverified.
+
+CI first run: 63/64. The cancellation UI fixture assumed a fixed child offset; adding the
+reschedule button changed that offset. The fixture now identifies the cancellation action
+by its label, preserving the original busy-refresh assertion.
