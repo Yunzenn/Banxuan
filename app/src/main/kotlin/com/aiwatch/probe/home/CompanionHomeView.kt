@@ -47,6 +47,7 @@ class CompanionHomeView @JvmOverloads constructor(
     private var state = ConversationState.IDLE
     private var messages: List<MessageItem> = emptyList()
     private var characterName = ""
+    private var voiceStatus: String? = null
 
     private val dotTicker = object : Runnable {
         override fun run() {
@@ -131,6 +132,7 @@ class CompanionHomeView @JvmOverloads constructor(
         state = next
         stage.render(next)
         topBar.render(characterName, next)
+        voiceStatus?.let(topBar::renderVoiceStatus)
         pushToTalk.render(next, characterName)
         if (next == ConversationState.THINKING) {
             mainHandler.removeCallbacks(dotTicker)
@@ -143,6 +145,7 @@ class CompanionHomeView @JvmOverloads constructor(
     }
 
     fun renderVoiceStatus(message: String) {
+        voiceStatus = message
         topBar.renderVoiceStatus(message)
     }
 
